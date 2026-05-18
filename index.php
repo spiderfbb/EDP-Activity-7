@@ -6,7 +6,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BISMS – Barangay Information and Services Management System</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="assets/css/styles.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
     rel="stylesheet" />
@@ -23,7 +23,7 @@
       <div class="landing-content">
         <div class="landing-brand">
           <div class="brand-seal">
-            <img src="city-hall.png" alt="BarangayHub"
+            <img src="assets/images/city-hall.png" alt="BarangayHub"
               style="width: 60px; height: 60px; object-fit: contain; filter: brightness(0) invert(1);" />
           </div>
           <div class="brand-text">
@@ -48,7 +48,7 @@
                     d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"
                     fill="currentColor" />
                 </svg>
-                <input type="email" id="login-email" placeholder="admin@barangay.gov.ph" value="frederickbaldano1@gmail.com" />
+                <input type="email" id="login-email" placeholder="admin@barangay.gov.ph" value="" />
               </div>
             </div>
             <div class="form-group">
@@ -59,7 +59,7 @@
                     d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"
                     fill="currentColor" />
                 </svg>
-                <input type="password" id="login-password" placeholder="" value="Frederick_27" />
+                <input type="password" id="login-password" placeholder="" value="" />
                 <button type="button" class="toggle-pw" onclick="togglePw('login-password',this)">
                   <svg viewBox="0 0 24 24">
                     <path
@@ -283,7 +283,7 @@
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-brand">
         <div class="sidebar-logo">
-          <img src="city-hall.png" alt="Logo"
+          <img src="assets/images/city-hall.png" alt="Logo"
             style="width: 30px; height: 30px; object-fit: contain; filter: brightness(0) invert(1);" />
         </div>
         <div>
@@ -1354,7 +1354,7 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="script.js"></script>
+  <script src="assets/js/script.js"></script>
 </body>
 
 </html>

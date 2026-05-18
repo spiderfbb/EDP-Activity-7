@@ -1,5 +1,5 @@
 <?php
-require_once 'config/DatabaseConnection.php';
+require_once '../config/DatabaseConnection.php';
 
 try {
     $db = DatabaseConnection::getInstance();
