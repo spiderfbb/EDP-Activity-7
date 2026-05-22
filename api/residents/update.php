@@ -25,6 +25,39 @@ try {
     $db = DatabaseConnection::getInstance();
     
     if (isset($input['first_name'])) {
+        $household_id = null;
+        if (!empty($input['household_id'])) {
+            $trimmed_hh = trim($input['household_id']);
+            $upper_hh = strtoupper($trimmed_hh);
+            if ($upper_hh !== 'HH-NEW' && $upper_hh !== 'N/A' && $upper_hh !== 'NONE') {
+                $stmt = $db->conn->prepare("SELECT household_id FROM households WHERE household_code = ? OR household_id = ?");
+                $stmt->execute([$trimmed_hh, $trimmed_hh]);
+                $hh = $stmt->fetch();
+                if ($hh) {
+                    $household_id = $hh['household_id'];
+                } else {
+                    sendResponse(false, [], "Household '" . $trimmed_hh . "' does not exist. Please create it first or use 'N/A' for no household.");
+                }
+            }
+        }
+
+        // Clean employment/school fields based on occupation_status
+        $occ_status = $input['occupation_status'] ?? 'Unemployed';
+        $occupation = null;
+        $employer_name = null;
+        $school_name = null;
+        $school_address = null;
+
+        if ($occ_status === 'Employed' || $occ_status === 'Self-Employed') {
+            $occupation = !empty($input['occupation']) ? $input['occupation'] : null;
+            $employer_name = !empty($input['employer_name']) ? $input['employer_name'] : null;
+        } else if ($occ_status === 'Student') {
+            $school_name = !empty($input['school_name']) ? $input['school_name'] : null;
+            $school_address = !empty($input['school_address']) ? $input['school_address'] : null;
+        } else if ($occ_status === 'Other') {
+            $occupation = !empty($input['occupation']) ? $input['occupation'] : null;
+        }
+
         $stmt = $db->conn->prepare("UPDATE residents SET 
             first_name = ?, middle_name = ?, last_name = ?, suffix = ?, date_of_birth = ?, sex = ?, purok = ?, 
             street_address = ?, civil_status = ?, partner_id = ?, partner_name = ?, occupation_status = ?, occupation = ?, 
@@ -36,9 +69,9 @@ try {
             $input['first_name'], $input['middle_name'] ?? null, $input['last_name'], $input['suffix'] ?? null, 
             $input['dob'], $input['sex'], $input['purok'], $input['street_address'] ?? null, $input['civil_status'], 
             !empty($input['partner_id']) ? $input['partner_id'] : null, $input['partner_name'] ?? null,
-            $input['occupation_status'] ?? 'Unemployed', $input['occupation'] ?? null,
-            $input['employer_name'] ?? null, $input['school_name'] ?? null, $input['school_address'] ?? null,
-            $input['contact_number'] ?? null, $input['household_id'], $input['resident_status'],
+            $occ_status, $occupation,
+            $employer_name, $school_name, $school_address,
+            $input['contact_number'] ?? null, $household_id, $input['resident_status'],
             $input['resident_id'], $input['resident_id']
         ]);
     } else if (isset($input['resident_status'])) {

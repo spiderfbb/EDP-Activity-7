@@ -20,7 +20,7 @@ if (empty($input['blotter_id'])) {
 
 try {
     $db = DatabaseConnection::getInstance();
-    $stmt = $db->conn->prepare("DELETE FROM blotter_records WHERE blotter_code = ? OR blotter_id = ?");
+    $stmt = $db->conn->prepare("DELETE FROM incident_reports WHERE case_id = ? OR id = ?");
     $stmt->execute([$input['blotter_id'], $input['blotter_id']]);
     
     if ($stmt->rowCount() > 0) {

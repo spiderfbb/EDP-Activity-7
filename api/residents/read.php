@@ -28,6 +28,7 @@ try {
         
         if ($resident) {
             $resident['id'] = $resident['resident_code'];
+            $resident['db_id'] = $resident['resident_id'];
             $resident['dob'] = $resident['date_of_birth'];
             $resident['address'] = $resident['street_address'];
             $resident['civil'] = $resident['civil_status'];
@@ -54,6 +55,7 @@ try {
         $mapped_residents = array_map(function($r) {
             return [
                 'id' => $r['resident_code'],
+                'db_id' => $r['resident_id'],
                 'name' => $r['name'],
                 'first_name' => $r['first_name'],
                 'middle_name' => $r['middle_name'],

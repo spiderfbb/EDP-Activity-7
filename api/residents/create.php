@@ -34,15 +34,37 @@ try {
     $resident_code = 'RES-' . str_pad($next_id, 3, '0', STR_PAD_LEFT);
     
     $household_id = null;
-    if (!empty($input['household_id']) && $input['household_id'] !== 'HH-NEW') {
-        $stmt = $db->conn->prepare("SELECT household_id FROM households WHERE household_code = ? OR household_id = ?");
-        $stmt->execute([$input['household_id'], $input['household_id']]);
-        $hh = $stmt->fetch();
-        if ($hh) {
-            $household_id = $hh['household_id'];
+    if (!empty($input['household_id'])) {
+        $trimmed_hh = trim($input['household_id']);
+        $upper_hh = strtoupper($trimmed_hh);
+        if ($upper_hh !== 'HH-NEW' && $upper_hh !== 'N/A' && $upper_hh !== 'NONE') {
+            $stmt = $db->conn->prepare("SELECT household_id FROM households WHERE household_code = ? OR household_id = ?");
+            $stmt->execute([$trimmed_hh, $trimmed_hh]);
+            $hh = $stmt->fetch();
+            if ($hh) {
+                $household_id = $hh['household_id'];
+            } else {
+                sendResponse(false, [], "Household '" . $trimmed_hh . "' does not exist. Please create it first or use 'N/A' for no household.");
+            }
         }
     }
-    
+    // Clean employment/school fields based on occupation_status
+    $occ_status = $input['occupation_status'] ?? 'Unemployed';
+    $occupation = null;
+    $employer_name = null;
+    $school_name = null;
+    $school_address = null;
+
+    if ($occ_status === 'Employed' || $occ_status === 'Self-Employed') {
+        $occupation = !empty($input['occupation']) ? $input['occupation'] : null;
+        $employer_name = !empty($input['employer_name']) ? $input['employer_name'] : null;
+    } else if ($occ_status === 'Student') {
+        $school_name = !empty($input['school_name']) ? $input['school_name'] : null;
+        $school_address = !empty($input['school_address']) ? $input['school_address'] : null;
+    } else if ($occ_status === 'Other') {
+        $occupation = !empty($input['occupation']) ? $input['occupation'] : null;
+    }
+
     $stmt = $db->conn->prepare("
         INSERT INTO residents (
             resident_code, household_id, first_name, middle_name, last_name, suffix,
@@ -66,11 +88,11 @@ try {
         $input['partner_name'] ?? null,
         $input['purok'],
         $input['street_address'],
-        $input['occupation_status'] ?? 'Unemployed',
-        $input['occupation'] ?? null,
-        $input['employer_name'] ?? null,
-        $input['school_name'] ?? null,
-        $input['school_address'] ?? null,
+        $occ_status,
+        $occupation,
+        $employer_name,
+        $school_name,
+        $school_address,
         $input['contact_number'] ?? null,
         $input['resident_status'] ?? 'Active',
         $_SESSION['user_id']

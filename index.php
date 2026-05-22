@@ -1,4 +1,30 @@
-<?php session_start(); ?>
+<?php
+session_start();
+if (isset($_SESSION['user_id'])) {
+    try {
+        require_once __DIR__ . '/config/DatabaseConnection.php';
+        $db = DatabaseConnection::getInstance();
+        $stmt = $db->conn->prepare("
+            SELECT u.role_id, r.role_name, r.permissions, u.first_name, u.last_name, u.email
+            FROM users u
+            JOIN roles r ON u.role_id = r.role_id
+            WHERE u.user_id = ?
+        ");
+        $stmt->execute([$_SESSION['user_id']]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($row) {
+            $_SESSION['role_id'] = $row['role_id'];
+            $_SESSION['role_name'] = $row['role_name'];
+            $_SESSION['first_name'] = $row['first_name'];
+            $_SESSION['last_name'] = $row['last_name'];
+            $_SESSION['email'] = $row['email'];
+            $_SESSION['permissions'] = json_decode($row['permissions'], true) ?: [];
+        }
+    } catch (Exception $e) {
+        // Silently fail if DB connection issues occur during initial render
+    }
+}
+?>
 <!DOCTYPE html>
 <html lang="en">
 
@@ -17,14 +43,14 @@
   <!-- ═══════════════════════════════════════════════
      LANDING PAGE
 ═══════════════════════════════════════════════ -->
-  <div id="page-landing" class="page active">
+  <div id="page-landing" class="page <?php echo isset($_SESSION['user_id']) ? '' : 'active'; ?>">
     <div class="landing-bg">
       <div class="landing-overlay"></div>
       <div class="landing-content">
         <div class="landing-brand">
           <div class="brand-seal">
             <img src="assets/images/city-hall.png" alt="BarangayHub"
-              style="width: 60px; height: 60px; object-fit: contain; filter: brightness(0) invert(1);" />
+              style="width: 60px; height: 60px; object-fit: contain;" />
           </div>
           <div class="brand-text">
             <h1>BarangayHub</h1>
@@ -277,14 +303,14 @@
   <!-- ═══════════════════════════════════════════════
      MAIN APP SHELL
 ═══════════════════════════════════════════════ -->
-  <div id="page-app" class="page">
+  <div id="page-app" class="page <?php echo isset($_SESSION['user_id']) ? 'active' : ''; ?>" <?php echo isset($_SESSION['user_id']) ? 'style="display: flex;"' : ''; ?>>
 
     <!-- LEFT SIDEBAR -->
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-brand">
         <div class="sidebar-logo">
           <img src="assets/images/city-hall.png" alt="Logo"
-            style="width: 30px; height: 30px; object-fit: contain; filter: brightness(0) invert(1);" />
+            style="width: 30px; height: 30px; object-fit: contain;" />
         </div>
         <div>
           <span class="sidebar-title">BarangayHub</span>
@@ -293,7 +319,8 @@
       </div>
 
       <nav class="sidebar-nav">
-        <div class="nav-section-label">Main</div>
+        <!-- MAIN GROUP -->
+        <div class="sidebar-nav-group-label">MAIN</div>
         <a href="#" class="nav-item active" data-module="dashboard" onclick="switchModule('dashboard',this)">
           <svg viewBox="0 0 24 24">
             <path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z" fill="currentColor" />
@@ -306,22 +333,23 @@
               d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"
               fill="currentColor" />
           </svg>
-          <span>Residents</span>
+          <span>Residents List</span>
         </a>
+        <a href="#" class="nav-item" data-module="clearance" onclick="switchModule('clearance',this)">
+          <svg viewBox="0 0 24 24">
+            <path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z" fill="currentColor"/>
+          </svg>
+          <span>Document Issuance</span>
+        </a>
+ 
+        <!-- PEACE & ORDER GROUP -->
+        <div class="sidebar-nav-group-label">PEACE & ORDER</div>
         <a href="#" class="nav-item" data-module="blotter" onclick="switchModule('blotter',this)">
           <svg viewBox="0 0 24 24">
             <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"
               fill="currentColor" />
           </svg>
-          <span>Blotter / Incidents</span>
-        </a>
-        <a href="#" class="nav-item" data-module="clearance" onclick="switchModule('clearance',this)">
-          <svg viewBox="0 0 24 24">
-            <path
-              d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"
-              fill="currentColor" />
-          </svg>
-          <span>Clearance & Certs</span>
+          <span>Incident Reports</span>
         </a>
         <a href="#" class="nav-item" data-module="emergency" onclick="switchModule('emergency',this)">
           <svg viewBox="0 0 24 24">
@@ -337,22 +365,44 @@
           </svg>
           <span>Curfew Violations</span>
         </a>
-        <div class="nav-section-label">System</div>
+ 
+        <!-- SYSTEM SETTINGS GROUP -->
+        <div class="sidebar-nav-group-label">SYSTEM SETTINGS</div>
+        <?php if (isset($_SESSION['permissions']) && in_array('system_settings', $_SESSION['permissions'])): ?>
+        <a href="#" class="nav-item" data-module="users" onclick="switchModule('users',this)">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" fill="currentColor"/>
+          </svg>
+          <span>User Management</span>
+        </a>
+        <a href="#" class="nav-item" data-module="roles" onclick="switchModule('roles',this)">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H7c0-2.76 2.24-5 5-5s5 2.24 5 5c0 1.04-.42 1.99-1.07 2.25z" fill="currentColor"/>
+          </svg>
+          <span>Roles & Permissions</span>
+        </a>
+        <a href="#" class="nav-item" data-module="audit" onclick="switchModule('audit',this)">
+          <svg viewBox="0 0 24 24">
+            <path d="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z" fill="currentColor"/>
+          </svg>
+          <span>Audit Logs</span>
+        </a>
+        <?php endif; ?>
+ 
         <a href="#" class="nav-item" data-module="about" onclick="switchModule('about',this)">
           <svg viewBox="0 0 24 24">
-            <path d="M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z"
-              fill="currentColor" />
+            <path d="M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z" fill="currentColor"/>
           </svg>
-          <span>About BarangayHub</span>
+          <span>About Portal</span>
         </a>
       </nav>
 
       <div class="sidebar-footer">
         <div class="sidebar-user">
-          <div class="user-avatar" id="profile-avatar-display">A</div>
+          <div class="user-avatar" id="profile-avatar-display"><?php echo isset($_SESSION['first_name']) ? strtoupper(substr($_SESSION['first_name'], 0, 1)) : 'A'; ?></div>
           <div class="user-info">
-            <span class="user-name" id="profile-name">Admin User</span>
-            <span class="user-role">Barangay Secretary</span>
+            <span class="user-name" id="profile-name"><?php echo isset($_SESSION['first_name']) ? (htmlspecialchars($_SESSION['first_name']) . ' ' . htmlspecialchars($_SESSION['last_name'])) : 'Admin User'; ?></span>
+            <span class="user-role"><?php echo isset($_SESSION['role_name']) ? htmlspecialchars($_SESSION['role_name']) : 'Barangay Secretary'; ?></span>
           </div>
           <button class="btn-icon" onclick="doLogout()" title="Logout">
             <svg viewBox="0 0 24 24">
@@ -385,14 +435,6 @@
           </div>
         </div>
         <div class="topbar-right">
-          <button class="btn-icon notif-btn" onclick="toggleNotif()">
-            <svg viewBox="0 0 24 24">
-              <path
-                d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"
-                fill="currentColor" />
-            </svg>
-            <span class="notif-dot"></span>
-          </button>
           <div class="topbar-date" id="topbar-date"></div>
         </div>
       </header>
@@ -403,29 +445,19 @@
 
           <!-- ══ DASHBOARD MODULE ══ -->
           <div id="module-dashboard" class="module active">
-            <div class="module-header">
-              <div>
-                <h1 class="module-title">Dashboard Overview</h1>
-                <p class="module-desc">Real-time summary of barangay records and activities</p>
-              </div>
-              <div class="module-actions">
-                <button class="btn-secondary" onclick="switchModule('residents'); openModal('modal-add-resident')">
-                  <svg viewBox="0 0 24 24">
-                    <path
-                      d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"
-                      fill="currentColor" />
-                  </svg>
-                  Add Resident
-                </button>
-                <button class="btn-secondary" onclick="switchModule('blotter'); openModal('modal-add-blotter')">
-                  <svg viewBox="0 0 24 24">
-                    <path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13z"
-                      fill="currentColor" />
-                  </svg>
-                  New Blotter
-                </button>
-              </div>
-            </div>
+            <?php
+            $config = [
+              'id' => 'dashboard',
+              'title' => 'Dashboard Overview',
+              'description' => 'Real-time summary of barangay records and activities',
+              'count_label' => 'active modules',
+              'icon' => '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
+              'hide_count' => true,
+              'hide_refresh' => true,
+              'hide_controls_row' => true
+            ];
+            include 'templates/toolbar.php';
+            ?>
 
             <!-- KPI Cards -->
             <div class="kpi-grid">
@@ -444,19 +476,19 @@
               <div class="kpi-card kpi-red">
                 <div class="kpi-icon"><svg viewBox="0 0 24 24">
                     <path
-                      d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"
+                      d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm0-4H8V8h8v2z"
                       fill="currentColor" />
                   </svg></div>
                 <div class="kpi-data">
                   <span class="kpi-value" id="kpi-active-blotter">7</span>
-                  <span class="kpi-label">Active Blotter Cases</span>
+                  <span class="kpi-label">Active Incident Reports</span>
 
                 </div>
               </div>
               <div class="kpi-card kpi-orange">
                 <div class="kpi-icon"><svg viewBox="0 0 24 24">
                     <path
-                      d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"
+                      d="M18 6h-2c0-2.66-2.24-5-5-5s-5 2.34-5 5H6c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-7-3c1.66 0 3 1.34 3 3H8c0-1.66 1.34-3 3-3zm7 15H6V8h12v10zm-6-3c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z"
                       fill="currentColor" />
                   </svg></div>
                 <div class="kpi-data">
@@ -468,7 +500,7 @@
               <div class="kpi-card kpi-purple">
                 <div class="kpi-icon"><svg viewBox="0 0 24 24">
                     <path
-                      d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 4l5 2.18V11c0 3.5-2.33 6.79-5 7.93-2.67-1.14-5-4.43-5-7.93V7.18L12 5z"
+                      d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"
                       fill="currentColor" />
                   </svg></div>
                 <div class="kpi-data">
@@ -480,7 +512,7 @@
               <div class="kpi-card kpi-teal">
                 <div class="kpi-icon"><svg viewBox="0 0 24 24">
                     <path
-                      d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm4.24 16L12 15.45 7.77 18l1.12-4.81-3.73-3.23 4.92-.42L12 5l1.92 4.53 4.92.42-3.73 3.23L16.23 18z"
+                      d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"
                       fill="currentColor" />
                   </svg></div>
                 <div class="kpi-data">
@@ -491,7 +523,7 @@
               </div>
               <div class="kpi-card kpi-green">
                 <div class="kpi-icon"><svg viewBox="0 0 24 24">
-                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"
+                    <path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"
                       fill="currentColor" />
                   </svg></div>
                 <div class="kpi-data">
@@ -502,16 +534,25 @@
               </div>
             </div>
 
-            <!-- Charts Row -->
-            <div class="charts-row">
+
+
+            <!-- Charts Row (Merged Analytics) -->
+            <div class="charts-row" style="margin-top: 24px;">
               <div class="chart-card">
                 <div class="chart-header">
-                  <h3>Clearance Revenue (2025)</h3>
-                  <select class="chart-filter">
-                    <option>All Types</option>
-                    <option>Blotter</option>
-                    <option>Emergency</option>
-                  </select>
+                  <h3 id="chart-title">Incident Reports</h3>
+                  <div style="display: flex; gap: 8px;">
+                    <select class="chart-filter" id="chart-data-type" onchange="renderBarChart()">
+                      <option value="incident">Incident Reports</option>
+                      <option value="emergency">Emergency Incidents</option>
+                      <option value="curfew">Curfew Violations</option>
+                    </select>
+                    <select class="chart-filter" id="chart-period" onchange="renderBarChart()">
+                      <option value="daily">Daily</option>
+                      <option value="weekly" selected>Weekly</option>
+                      <option value="monthly">Monthly</option>
+                    </select>
+                  </div>
                 </div>
                 <div class="chart-body">
                   <div class="bar-chart" id="bar-chart-incidents"></div>
@@ -533,170 +574,245 @@
                 </div>
               </div>
             </div>
-
-            <!-- Recent Activity -->
-            <div class="section-card">
-              <div class="section-card-header">
-                <h3>Recent Activity</h3>
-                <button class="btn-link"
-                  onclick="switchModule('blotter',document.querySelector('[data-module=blotter]'))">View all blotter
-                  →</button>
-              </div>
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Case #</th>
-                    <th>Type</th>
-                    <th>Complainant</th>
-                    <th>Date/Time</th>
-                    <th>Status</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody id="dashboard-recent-blotter"></tbody>
-              </table>
-            </div>
           </div>
 
           <!-- ══ RESIDENTS MODULE ══ -->
           <div id="module-residents" class="module">
-            <div class="module-header">
-              <div>
-                <h1 class="module-title">Resident Management</h1>
-                <p class="module-desc">Manage barangay resident records and household information</p>
-              </div>
-              <div class="module-actions">
-                <a href="api/reports/export_data.php?type=residents" class="btn-secondary" data-export-module="residents">
-                  <svg viewBox="0 0 24 24">
-                    <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" fill="currentColor" />
-                  </svg>
-                  Export Excel
-                </a>
-                <button class="btn-primary" onclick="openAddResidentModal()">
-                  <svg viewBox="0 0 24 24">
-                    <path
-                      d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"
-                      fill="currentColor" />
-                  </svg>
-                  Add Resident
-                </button>
+            <div class="sub-tabs-bar">
+              <button id="btn-tab-residents" class="sub-tab-btn active" onclick="switchResidentsTab('residents')">All Residents</button>
+              <button id="btn-tab-officials" class="sub-tab-btn" onclick="switchResidentsTab('officials')">Barangay Officials</button>
+              <button id="btn-tab-households" class="sub-tab-btn" onclick="switchResidentsTab('households')">Household Units</button>
+            </div>
+
+            <!-- Tab 1: All Residents -->
+            <div id="tab-residents-content" class="tab-content">
+              <?php
+              $config = [
+                'id' => 'residents',
+                'title' => 'Resident Management',
+                'description' => 'Comprehensive registry of all active barangay citizens, personal profiles, and family links',
+                'count_label' => 'residents',
+                'icon' => '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" fill="currentColor"/></svg>',
+                'search' => [
+                  'id' => 'resident-search',
+                  'placeholder' => 'Search by name, address, contact...'
+                ],
+                'filters' => [
+                  [
+                    'id' => 'res-filter-purok',
+                    'default_label' => 'All Purok',
+                    'options' => ['Purok 1', 'Purok 2', 'Purok 3', 'Purok 4', 'Purok 5']
+                  ],
+                  [
+                    'id' => 'res-filter-status',
+                    'default_label' => 'All Status',
+                    'options' => ['Active', 'Inactive', 'Deceased']
+                  ],
+                  [
+                    'id' => 'res-filter-age',
+                    'default_label' => 'All Ages',
+                    'options' => [
+                      ['value' => 'Minor', 'label' => 'Minor (0-17)'],
+                      ['value' => 'Adult', 'label' => 'Adult (18-59)'],
+                      ['value' => 'Senior', 'label' => 'Senior (60+)']
+                    ]
+                  ]
+                ],
+                'sorting' => [
+                  'id' => 'res-sort',
+                  'options' => [
+                    'az' => 'Name A–Z',
+                    'za' => 'Name Z–A',
+                    'newest' => 'Newest Added',
+                    'oldest' => 'Oldest Added',
+                    'youngest' => 'Youngest First',
+                    'oldest-age' => 'Oldest First',
+                    'purok' => 'Sort by Purok'
+                  ]
+                ],
+                'actions' => [
+                  'add' => [
+                    'label' => 'Add Resident',
+                    'onclick' => 'openAddResidentModal()',
+                    'role_required' => ['System Administrator', 'Barangay Secretary', 'Barangay Captain', 'Barangay Admin']
+                  ],
+                  'export' => [
+                    'url' => 'api/reports/export_data.php?type=residents',
+                    'role_required' => ['System Administrator', 'Barangay Secretary', 'Barangay Captain', 'Barangay Admin']
+                  ]
+                ]
+              ];
+              include 'templates/toolbar.php';
+              ?>
+              <div class="table-container">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th style="width: 40px; text-align: center;"><input type="checkbox" class="header-select" /></th>
+                      <th>Full Name</th>
+                      <th>Age</th>
+                      <th>Sex</th>
+                      <th>Purok/Zone</th>
+                      <th>Civil Status</th>
+                      <th>Contact</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="resident-tbody"></tbody>
+                </table>
               </div>
             </div>
-            <div class="module-toolbar">
-              <div class="search-box">
-                <svg viewBox="0 0 24 24">
-                  <path
-                    d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"
-                    fill="currentColor" />
-                </svg>
-                <input type="text" id="resident-search" placeholder="Search by name, address, contact…"
-                  oninput="filterResidents()" />
+
+            <!-- Tab 2: Barangay Officials -->
+            <div id="tab-officials-content" class="tab-content" style="display: none;">
+              <?php
+              $config = [
+                'id' => 'officials',
+                'title' => 'Barangay Officials',
+                'description' => 'Manage active officials, terms of office, leadership hierarchy, and roles',
+                'count_label' => 'officials',
+                'icon' => '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" fill="currentColor"/></svg>',
+                'search' => [
+                  'id' => 'officials-search',
+                  'placeholder' => 'Search by name, position...'
+                ],
+                'filters' => [
+                  [
+                    'id' => 'officials-filter-position',
+                    'default_label' => 'All Positions',
+                    'options' => ['Punong Barangay', 'Barangay Kagawad', 'SK Chairperson', 'Barangay Secretary', 'Barangay Treasurer']
+                  ],
+                  [
+                    'id' => 'officials-filter-status',
+                    'default_label' => 'All Status',
+                    'options' => ['Active', 'Inactive']
+                  ]
+                ],
+                'sorting' => [
+                  'id' => 'officials-sort',
+                  'options' => [
+                    'position' => 'Sort by Position',
+                    'name' => 'Sort by Name A-Z'
+                  ]
+                ],
+                'actions' => [
+                  'add' => [
+                    'label' => 'Add Official',
+                    'onclick' => 'openAddOfficialModal()',
+                    'role_required' => ['System Administrator', 'Barangay Secretary', 'Barangay Captain', 'Barangay Admin']
+                  ]
+                ]
+              ];
+              include 'templates/toolbar.php';
+              ?>
+              <div class="table-container">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Official ID</th>
+                      <th>Full Name</th>
+                      <th>Position</th>
+                      <th>Contact Number</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="officials-tbody"></tbody>
+                </table>
               </div>
-              <select id="res-filter-purok" class="filter-select" onchange="filterResidents()">
-                <option value="">All Purok</option>
-                <option>Purok 1</option>
-                <option>Purok 2</option>
-                <option>Purok 3</option>
-                <option>Purok 4</option>
-                <option>Purok 5</option>
-              </select>
-              <select id="res-filter-status" class="filter-select" onchange="filterResidents()">
-                <option value="">All Status</option>
-                <option>Active</option>
-                <option>Inactive</option>
-                <option>Deceased</option>
-              </select>
-              <select id="res-filter-age" class="filter-select" onchange="filterResidents()">
-                <option value="">All Ages</option>
-                <option>Minor (0-17)</option>
-                <option>Adult (18-59)</option>
-                <option>Senior (60+)</option>
-              </select>
-              <select id="res-sort" class="filter-select" onchange="sortResidents()">
-                <option value="az">Name A–Z</option>
-                <option value="za">Name Z–A</option>
-                <option value="newest">Newest Added</option>
-                <option value="oldest">Oldest Added</option>
-                <option value="youngest">Youngest First</option>
-                <option value="oldest-age">Oldest First</option>
-                <option value="purok">Sort by Purok</option>
-              </select>
-              <span class="record-count" id="resident-count"></span>
             </div>
-            <div class="table-container">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Full Name</th>
-                    <th>Age</th>
-                    <th>Sex</th>
-                    <th>Purok/Zone</th>
-                    <th>Civil Status</th>
-                    <th>Contact</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody id="resident-tbody"></tbody>
-              </table>
+
+            <!-- Tab 3: Household Units -->
+            <div id="tab-households-content" class="tab-content" style="display: none;">
+              <?php
+              $config = [
+                'id' => 'households',
+                'title' => 'Household Units',
+                'description' => 'Manage registered family compounds, household counts, and residential directories',
+                'count_label' => 'households',
+                'icon' => '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" fill="currentColor"/></svg>',
+                'search' => [
+                  'id' => 'households-search',
+                  'placeholder' => 'Search by household code, head name...'
+                ],
+                'sorting' => [
+                  'id' => 'households-sort',
+                  'options' => [
+                    'code' => 'Sort by Code',
+                    'members' => 'Sort by Member Count'
+                  ]
+                ]
+              ];
+              include 'templates/toolbar.php';
+              ?>
+              <div class="table-container">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Household Code</th>
+                      <th>Member Count</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="households-tbody"></tbody>
+                </table>
+              </div>
             </div>
           </div>
 
           <!-- ══ BLOTTER MODULE ══ -->
           <div id="module-blotter" class="module">
-            <div class="module-header">
-              <div>
-                <h1 class="module-title">Blotter & Incident Reports</h1>
-                <p class="module-desc">Track complaints, incidents, and case resolutions</p>
-              </div>
-              <div class="module-actions">
-                <a href="api/reports/export_data.php?type=blotter" class="btn-secondary" data-export-module="blotter">
-                  <svg viewBox="0 0 24 24">
-                    <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" fill="currentColor" />
-                  </svg>
-                  Export Excel
-                </a>
-                <button class="btn-primary" onclick="openAddBlotterModal()">
-                  <svg viewBox="0 0 24 24">
-                    <path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13z"
-                      fill="currentColor" />
-                  </svg>
-                  New Blotter Record
-                </button>
-              </div>
-            </div>
-            <div class="module-toolbar">
-              <div class="search-box">
-                <svg viewBox="0 0 24 24">
-                  <path
-                    d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"
-                    fill="currentColor" />
-                </svg>
-                <input type="text" id="blotter-search" placeholder="Search by complainant, type, location…"
-                  oninput="filterBlotter()" />
-              </div>
-              <select id="blot-filter-type" class="filter-select" onchange="filterBlotter()">
-                <option value="">All Types</option>
-                <option>Domestic Dispute</option>
-                <option>Physical Injury</option>
-                <option>Property Damage</option>
-                <option>Noise Complaint</option>
-                <option>Theft</option>
-                <option>Trespassing</option>
-              </select>
-              <select id="blot-filter-status" class="filter-select" onchange="filterBlotter()">
-                <option value="">All Status</option>
-                <option>Under Investigation</option>
-                <option>Settled</option>
-                <option>Dismissed</option>
-                <option>Escalated</option>
-              </select>
-              <span class="record-count" id="blotter-count"></span>
-            </div>
+            <?php
+            $config = [
+              'id' => 'blotter',
+              'title' => 'Incident Reports',
+              'count_label' => 'records',
+              'icon' => '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10H7v-2h10v2zm0-4H7V7h10v2zm0 8H7v-2h10v2z" fill="currentColor"/></svg>',
+              'search' => [
+                'id' => 'blotter-search',
+                'placeholder' => 'Search by complainant, type, location...'
+              ],
+              'filters' => [
+                [
+                  'id' => 'blotter-filter-type',
+                  'default_label' => 'All Types',
+                  'options' => ['Domestic Dispute', 'Physical Injury', 'Property Damage', 'Noise Complaint', 'Theft', 'Trespassing']
+                ],
+                [
+                  'id' => 'blotter-filter-status',
+                  'default_label' => 'All Status',
+                  'options' => ['Under Investigation', 'Settled', 'Dismissed', 'Escalated']
+                ]
+              ],
+              'sorting' => [
+                'id' => 'blotter-sort',
+                'options' => [
+                  'newest' => 'Newest First',
+                  'oldest' => 'Oldest First',
+                  'type' => 'Sort by Type',
+                  'complainant' => 'Sort by Complainant'
+                ]
+              ],
+              'actions' => [
+                'add' => [
+                  'label' => 'New Incident Report',
+                  'onclick' => 'openAddBlotterModal()',
+                  'role_required' => ['Barangay Admin', 'Barangay Secretary']
+                ],
+                'export' => [
+                  'url' => 'api/reports/export_data.php?type=blotter',
+                  'role_required' => ['Barangay Admin', 'Barangay Secretary']
+                ]
+              ]
+            ];
+            include 'templates/toolbar.php';
+            ?>
             <div class="table-container">
               <table class="data-table">
                 <thead>
                   <tr>
+                    <th style="width: 40px; text-align: center;"><input type="checkbox" class="header-select" /></th>
                     <th>Case #</th>
                     <th>Complaint Type</th>
                     <th>Complainant</th>
@@ -714,58 +830,63 @@
 
           <!-- ══ CLEARANCE MODULE ══ -->
           <div id="module-clearance" class="module">
-            <div class="module-header">
-              <div>
-                <h1 class="module-title">Clearance & Certificate Issuance</h1>
-                <p class="module-desc">Manage barangay clearances and official certificates</p>
-              </div>
-              <div class="module-actions">
-                <a href="api/reports/export_data.php?type=clearance" class="btn-secondary" data-export-module="clearance">
-                  <svg viewBox="0 0 24 24">
-                    <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" fill="currentColor" />
-                  </svg>
-                  Export Excel
-                </a>
-                <button class="btn-primary" onclick="openAddClearanceModal()">
-                  <svg viewBox="0 0 24 24">
-                    <path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13z"
-                      fill="currentColor" />
-                  </svg>
-                  Record Issuance
-                </button>
-              </div>
-            </div>
-            <div class="module-toolbar">
-              <div class="search-box">
-                <svg viewBox="0 0 24 24">
-                  <path
-                    d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"
-                    fill="currentColor" />
-                </svg>
-                <input type="text" id="clearance-search" placeholder="Search by name, document type…"
-                  oninput="filterClearance()" />
-              </div>
-              <select id="clear-filter-type" class="filter-select" onchange="filterClearance()">
-                <option value="">All Document Types</option>
-                <option>Barangay Clearance</option>
-                <option>Certificate of Indigency</option>
-                <option>Certificate of Residency</option>
-                <option>Business Clearance</option>
-                <option>Good Moral Certificate</option>
-              </select>
-              <span class="record-count" id="clearance-count"></span>
-            </div>
+            <?php
+            $config = [
+              'id' => 'clearance',
+              'title' => 'Clearance & Certificate Issuance',
+              'count_label' => 'records',
+              'icon' => '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-4H8V8h5v2z" fill="currentColor"/></svg>',
+              'search' => [
+                'id' => 'clearance-search',
+                'placeholder' => 'Search by name, document type...'
+              ],
+              'filters' => [
+                [
+                  'id' => 'clearance-filter-type',
+                  'default_label' => 'All Document Types',
+                  'options' => ['Barangay Clearance', 'Certificate of Indigency', 'Certificate of Residency', 'Business Clearance', 'Good Moral Certificate']
+                ],
+                [
+                  'id' => 'clearance-filter-status',
+                  'default_label' => 'All Status',
+                  'options' => ['Pending', 'Approved', 'Released', 'Cancelled']
+                ]
+              ],
+              'sorting' => [
+                'id' => 'clearance-sort',
+                'options' => [
+                  'newest' => 'Newest First',
+                  'oldest' => 'Oldest First',
+                  'fee-desc' => 'Fee: High to Low',
+                  'fee-asc' => 'Fee: Low to High',
+                  'requestor' => 'Sort by Requestor'
+                ]
+              ],
+              'actions' => [
+                'add' => [
+                  'label' => 'Record Issuance',
+                  'onclick' => 'openAddClearanceModal()',
+                  'role_required' => ['Barangay Admin', 'Barangay Secretary']
+                ],
+                'export' => [
+                  'url' => 'api/reports/export_data.php?type=clearance',
+                  'role_required' => ['Barangay Admin', 'Barangay Secretary']
+                ]
+              ]
+            ];
+            include 'templates/toolbar.php';
+            ?>
             <div class="table-container">
               <table class="data-table">
                 <thead>
                   <tr>
+                    <th style="width: 40px; text-align: center;"><input type="checkbox" class="header-select" /></th>
                     <th>Control #</th>
                     <th>Requestor</th>
                     <th>Document Type</th>
                     <th>Purpose</th>
                     <th>Date Issued</th>
                     <th>Fee (₱)</th>
-
                     <th>Actions</th>
                   </tr>
                 </thead>
@@ -776,46 +897,38 @@
 
           <!-- ══ EMERGENCY MODULE ══ -->
           <div id="module-emergency" class="module">
-            <div class="module-header">
-              <div>
-                <h1 class="module-title">Emergency Incidents</h1>
-                <p class="module-desc">Track and manage barangay emergency response and incident logs</p>
-              </div>
-              <div class="module-actions">
-                <a href="api/reports/export_data.php?type=emergency" class="btn-secondary" data-export-module="emergency">
-                  <svg viewBox="0 0 24 24">
-                    <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" fill="currentColor" />
-                  </svg>
-                  Export Excel
-                </a>
-                <button class="btn-primary" onclick="openAddEmergencyModal()">
-                  <svg viewBox="0 0 24 24">
-                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"
-                      fill="currentColor" />
-                  </svg>
-                  Log Emergency
-                </button>
-              </div>
-            </div>
-
-            <div class="module-toolbar">
-              <div class="search-box">
-                <svg viewBox="0 0 24 24">
-                  <path
-                    d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"
-                    fill="currentColor" />
-                </svg>
-                <input type="text" placeholder="Search emergency incidents…" oninput="filterEmergency(this.value)" />
-              </div>
-              <select class="filter-select" onchange="filterEmergency(document.querySelector('#module-emergency input').value)">
-                <option value="">All Types</option>
-                <option>Fire</option>
-                <option>Flood</option>
-                <option>Accident</option>
-                <option>Medical</option>
-                <option>Crime</option>
-              </select>
-            </div>
+            <?php
+            $config = [
+              'id' => 'emergency',
+              'title' => 'Emergency Incidents',
+              'count_label' => 'incidents',
+              'description' => 'Track and manage barangay emergency response and incident logs',
+              'icon' => '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" fill="currentColor"/></svg>',
+              'search' => [
+                'id' => 'emergency-search',
+                'placeholder' => 'Search emergency incidents...'
+              ],
+              'filters' => [
+                [
+                  'id' => 'emergency-filter-type',
+                  'default_label' => 'All Emergency Types',
+                  'options' => ['Fire', 'Flood', 'Accident', 'Medical', 'Crime']
+                ]
+              ],
+              'actions' => [
+                'add' => [
+                  'label' => 'Log Emergency',
+                  'onclick' => 'openAddEmergencyModal()',
+                  'role_required' => ['Barangay Admin', 'Barangay Secretary']
+                ],
+                'export' => [
+                  'url' => 'api/reports/export_data.php?type=emergency',
+                  'role_required' => ['Barangay Admin', 'Barangay Secretary']
+                ]
+              ]
+            ];
+            include 'templates/toolbar.php';
+            ?>
             <div class="table-container">
               <table class="data-table">
                 <thead>
@@ -838,50 +951,53 @@
 
           <!-- ══ CURFEW MODULE ══ -->
           <div id="module-curfew" class="module">
-            <div class="module-header">
-              <div>
-                <h1 class="module-title">Curfew Violations</h1>
-                <p class="module-desc">Record and track nighttime curfew violations and actions taken</p>
-              </div>
-              <div class="module-actions">
-                <a href="api/reports/export_data.php?type=curfew" class="btn-secondary" data-export-module="curfew">
-                  <svg viewBox="0 0 24 24">
-                    <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" fill="currentColor" />
-                  </svg>
-                  Export Excel
-                </a>
-                <button class="btn-primary" onclick="openAddCurfewModal()">
-                  <svg viewBox="0 0 24 24">
-                    <path
-                      d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"
-                      fill="currentColor" />
-                  </svg>
-                  Log Curfew Violation
-                </button>
-              </div>
-            </div>
-
-            <div class="module-toolbar">
-              <div class="search-box">
-                <svg viewBox="0 0 24 24">
-                  <path
-                    d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"
-                    fill="currentColor" />
-                </svg>
-                <input type="text" placeholder="Search curfew violations…" oninput="filterCurfew(this.value)" />
-              </div>
-            </div>
+            <?php
+            $config = [
+              'id' => 'curfew',
+              'title' => 'Curfew Violations',
+              'count_label' => 'records',
+              'description' => 'Record and track nighttime curfew violations and actions taken',
+              'icon' => '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.5-13H11v6l5.2 3.15.8-.13-1.5-3.02V7z" fill="currentColor"/></svg>',
+              'search' => [
+                'id' => 'curfew-search',
+                'placeholder' => 'Search curfew violations...'
+              ],
+              'filters' => [
+                [
+                  'id' => 'curfew-filter-type',
+                  'default_label' => 'All Violation Types',
+                  'options' => ['Curfew breach', 'Loitering', 'Unlawful Assembly', 'Other curfew violation']
+                ],
+                [
+                  'id' => 'curfew-filter-status',
+                  'default_label' => 'All Statuses',
+                  'options' => ['Pending', 'Warning Issued', 'Resolved', 'Escalated']
+                ]
+              ],
+              'actions' => [
+                'add' => [
+                  'label' => 'Log Curfew Violation',
+                  'onclick' => 'openAddCurfewModal()',
+                  'role_required' => ['Barangay Admin', 'Barangay Secretary']
+                ],
+                'export' => [
+                  'url' => 'api/reports/export_data.php?type=curfew',
+                  'role_required' => ['Barangay Admin', 'Barangay Secretary']
+                ]
+              ]
+            ];
+            include 'templates/toolbar.php';
+            ?>
             <div class="table-container">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>Record #</th>
-                    <th>Name</th>
-                    <th>Age</th>
+                    <th>Violation Code</th>
+                    <th>Violator(s) Involved</th>
+                    <th>Violation Type</th>
                     <th>Date/Time</th>
                     <th>Location</th>
-                    <th>Action Taken</th>
-                    <th>Guardian Notified</th>
+                    <th>Status</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
@@ -902,8 +1018,8 @@
               <div class="about-card about-main">
                 <div class="about-seal"
                   style="background: var(--primary); display: flex; align-items: center; justify-content: center; width: 100px; height: 100px; border-radius: 50%;">
-                  <img src="city-hall.png" alt="BarangayHub"
-                    style="width: 60px; height: 60px; object-fit: contain; filter: brightness(0) invert(1);" />
+                  <img src="assets/images/city-hall.png" alt="BarangayHub"
+                    style="width: 60px; height: 60px; object-fit: contain;" />
                 </div>
                 <div class="about-main-text">
                   <h2>Barangay Information and Services Management System</h2>
@@ -982,6 +1098,268 @@
             </div>
           </div>
 
+          <!-- ══ USER MANAGEMENT MODULE ══ -->
+          <div id="module-users" class="module">
+            <?php
+            $config = [
+              'id' => 'users',
+              'title' => 'User Management',
+              'description' => 'Manage system users, staff accounts, access levels, and account activity.',
+              'count_label' => 'users',
+              'icon' => '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+              'search' => [
+                'id' => 'users-search',
+                'placeholder' => 'Search users...'
+              ],
+              'filters' => [
+                [
+                  'id' => 'users-filter-role',
+                  'default_label' => 'Filter by Role',
+                  'options' => [
+                    ['value' => '1', 'label' => 'Barangay Admin'],
+                    ['value' => '2', 'label' => 'Barangay Secretary']
+                  ]
+                ],
+                [
+                  'id' => 'users-filter-status',
+                  'default_label' => 'Filter by Status',
+                  'options' => [
+                    ['value' => 'Active', 'label' => 'Active'],
+                    ['value' => 'Inactive', 'label' => 'Inactive'],
+                    ['value' => 'Suspended', 'label' => 'Suspended'],
+                    ['value' => 'Pending Verification', 'label' => 'Pending Verification']
+                  ]
+                ]
+              ],
+              'sorting' => [
+                'id' => 'users-sort',
+                'options' => [
+                  'newest' => 'Newest First',
+                  'oldest' => 'Oldest First',
+                  'alpha' => 'Alphabetical',
+                  'recently_active' => 'Recently Active'
+                ]
+              ],
+              'actions' => [
+                'add' => [
+                  'label' => 'Add User',
+                  'onclick' => 'openAddUserModal()',
+                  'role_required' => 'Barangay Admin'
+                ]
+              ],
+              'hide_refresh' => false
+            ];
+            include 'templates/toolbar.php';
+            ?>
+            <div class="table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Avatar</th>
+                    <th>Full Name</th>
+                    <th>Email Address</th>
+                    <th>Access Role</th>
+                    <th>Account Status</th>
+                    <th>Last Active</th>
+                    <th>Created Date</th>
+                    <th style="text-align:right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="users-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- ══ ROLES & PERMISSIONS MODULE ══ -->
+          <div id="module-roles" class="module">
+            <?php
+            $config = [
+              'id' => 'roles',
+              'title' => 'Roles & Permissions',
+              'description' => 'Manage role types, access levels, and module permissions throughout the system.',
+              'count_label' => 'roles',
+              'icon' => '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+              'search' => [
+                'id' => 'roles-search',
+                'placeholder' => 'Search roles...'
+              ],
+              'filters' => [
+                [
+                  'id' => 'roles-filter-level',
+                  'default_label' => 'Filter by Level',
+                  'options' => [
+                    ['value' => 'admin', 'label' => 'Administrator Access'],
+                    ['value' => 'staff', 'label' => 'Staff Access']
+                  ]
+                ]
+              ],
+              'sorting' => [
+                'id' => 'roles-sort',
+                'options' => [
+                  'name_asc' => 'Role Name (A-Z)',
+                  'name_desc' => 'Role Name (Z-A)'
+                ]
+              ],
+              'actions' => [
+                'custom' => [
+                  [
+                    'label' => 'Reset Permissions',
+                    'onclick' => 'resetSystemPermissions()',
+                    'class' => 'toolbar-btn-secondary',
+                    'icon' => '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>',
+                    'role_required' => 'Barangay Admin'
+                  ]
+                ],
+                'add' => [
+                  'label' => 'Add Role',
+                  'onclick' => 'openAddRoleModal()',
+                  'role_required' => 'Barangay Admin'
+                ]
+              ],
+              'hide_refresh' => false
+            ];
+            include 'templates/toolbar.php';
+            ?>
+            <div class="roles-split-layout">
+              <div class="roles-table-section">
+                <div class="table-container">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Role Name</th>
+                        <th>Description</th>
+                        <th>Users</th>
+                        <th>Access Level</th>
+                        <th>Status</th>
+                        <th style="text-align:right;">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody id="roles-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+              
+              <!-- Permissions Matrix Card Container -->
+              <div class="matrix-card-container rounded-card">
+                <div class="matrix-card-header">
+                  <h3 id="matrix-selected-role-title">Select a Role to Manage Permissions</h3>
+                  <p class="matrix-subtitle">Grant granular CRUD and manage privileges per system module</p>
+                </div>
+                <div class="matrix-table-wrapper">
+                  <table class="matrix-table">
+                    <thead>
+                      <tr>
+                        <th class="sticky-col">Module</th>
+                        <th>View</th>
+                        <th>Create</th>
+                        <th>Edit</th>
+                        <th>Delete</th>
+                        <th>Export</th>
+                        <th>Manage</th>
+                      </tr>
+                    </thead>
+                    <tbody id="matrix-tbody">
+                      <!-- Populated dynamically via JavaScript with Toggle Switches -->
+                    </tbody>
+                  </table>
+                </div>
+                <div class="matrix-footer" id="matrix-footer-actions" style="display:none; padding: 12px 16px; border-top: 1px solid var(--gray-200); text-align: right;">
+                  <button class="btn-primary" onclick="savePermissionsMatrix()">Save Permission Changes</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ══ AUDIT LOGS MODULE ══ -->
+          <div id="module-audit" class="module">
+            <?php
+            $config = [
+              'id' => 'audit',
+              'title' => 'Audit Logs',
+              'description' => 'Monitor activity and database modifications across the system.',
+              'count_label' => 'entries',
+              'icon' => '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+              'search' => [
+                'id' => 'audit-search',
+                'placeholder' => 'Search logs...'
+              ],
+              'filters' => [
+                [
+                  'id' => 'audit-filter-action',
+                  'default_label' => 'Filter by Action',
+                  'options' => [
+                    ['value' => 'INSERT', 'label' => 'INSERT'],
+                    ['value' => 'UPDATE', 'label' => 'UPDATE'],
+                    ['value' => 'DELETE', 'label' => 'DELETE'],
+                    ['value' => 'VIEW', 'label' => 'VIEW']
+                  ]
+                ],
+                [
+                  'id' => 'audit-filter-module',
+                  'default_label' => 'Filter by Module',
+                  'options' => [
+                    ['value' => 'residents', 'label' => 'Residents'],
+                    ['value' => 'blotter', 'label' => 'Incidents'],
+                    ['value' => 'clearance', 'label' => 'Issuance'],
+                    ['value' => 'curfew', 'label' => 'Curfew'],
+                    ['value' => 'officials', 'label' => 'Officials'],
+                    ['value' => 'households', 'label' => 'Households'],
+                    ['value' => 'users', 'label' => 'Users'],
+                    ['value' => 'roles', 'label' => 'Roles'],
+                    ['value' => 'audit_logs', 'label' => 'Audit Logs']
+                  ]
+                ]
+              ],
+              'sorting' => [
+                'id' => 'audit-sort',
+                'options' => [
+                  'newest' => 'Newest First',
+                  'oldest' => 'Oldest First'
+                ]
+              ],
+              'hide_refresh' => false
+            ];
+            include 'templates/toolbar.php';
+            ?>
+
+            <!-- Custom Audit Filters Sub-Row for Date Range and User dropdown -->
+            <div class="audit-custom-filters" style="display: flex; gap: 16px; margin: 12px 0 20px 0; padding: 12px; background: white; border: 1px solid var(--gray-200); border-radius: 8px; flex-wrap: wrap; align-items: flex-end;">
+              <div class="filter-group" style="display: flex; flex-direction: column; gap: 6px;">
+                <label style="font-size: 11px; font-weight: 600; color: var(--gray-600); text-transform: uppercase;">Date From</label>
+                <input type="date" id="audit-filter-start" class="toolbar-select" onchange="fetchAuditLogs()" style="padding: 6px 12px; height: 36px; border: 1px solid var(--gray-200); border-radius: 6px;" />
+              </div>
+              <div class="filter-group" style="display: flex; flex-direction: column; gap: 6px;">
+                <label style="font-size: 11px; font-weight: 600; color: var(--gray-600); text-transform: uppercase;">Date To</label>
+                <input type="date" id="audit-filter-end" class="toolbar-select" onchange="fetchAuditLogs()" style="padding: 6px 12px; height: 36px; border: 1px solid var(--gray-200); border-radius: 6px;" />
+              </div>
+              <div class="filter-group" style="display: flex; flex-direction: column; gap: 6px; min-width: 180px;">
+                <label style="font-size: 11px; font-weight: 600; color: var(--gray-600); text-transform: uppercase;">Performer User</label>
+                <select id="audit-filter-user" class="toolbar-select" onchange="fetchAuditLogs()" style="height: 36px;">
+                  <option value="">All Performer Users</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Log ID</th>
+                    <th>Action</th>
+                    <th>Performer</th>
+                    <th>Target Module</th>
+                    <th>Record ID</th>
+                    <th>Description</th>
+                    <th>IP Address</th>
+                    <th>Timestamp</th>
+                    <th style="text-align:right;">Database Changes</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
         </div><!-- /content-main -->
 
         <!-- RIGHT CONTEXT PANEL -->
@@ -1004,6 +1382,27 @@
                   fill="currentColor" />
               </svg>
               <p>Select a record to view details here</p>
+            </div>
+          </div>
+        </div>
+
+
+        <!-- USER PROFILE CONTEXT PANEL (SIDE PANEL) -->
+        <div class="context-panel" id="context-panel-user">
+          <div class="panel-header">
+            <h3>User Account Profile</h3>
+            <button class="btn-icon" onclick="closeUserPanel()">
+              <svg viewBox="0 0 24 24">
+                <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" fill="currentColor" />
+              </svg>
+            </button>
+          </div>
+          <div id="user-panel-content" class="panel-content">
+            <div class="panel-placeholder">
+              <svg viewBox="0 0 24 24">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" fill="currentColor" />
+              </svg>
+              <p>Select a user to view profile details here</p>
             </div>
           </div>
         </div>
@@ -1183,50 +1582,119 @@
 
   </div>
 
+  <!-- Searchable Datalists for Autocomplete -->
+  <datalist id="residents-datalist"></datalist>
+  <datalist id="officials-datalist"></datalist>
+
   <!-- Add Blotter Modal -->
-  <div class="modal" id="modal-add-blotter">
+  <div class="modal" id="modal-add-blotter" style="width: 850px; max-width: calc(100vw - 32px);">
     <div class="modal-header">
-      <h2 id="modal-blotter-title">New Blotter Record</h2>
+      <h2 id="modal-blotter-title">New Incident Report</h2>
       <button onclick="closeAllModals()" class="modal-close">×</button>
     </div>
-    <div class="modal-body">
+    <div class="modal-body" style="padding: 24px;">
       <input type="hidden" id="m-blot-id" />
-      <div class="form-row">
-        <div class="form-group"><label>Complaint Type *</label>
-          <select id="m-blot-type">
-            <option>Domestic Dispute</option>
-            <option>Physical Injury</option>
-            <option>Property Damage</option>
-            <option>Noise Complaint</option>
-            <option>Theft</option>
-            <option>Trespassing</option>
-            <option>Other</option>
+      
+      <!-- Section 1: Basic Case Details -->
+      <div class="blotter-section-card" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-bottom: 24px;">
+        <h3 style="font-size: 15px; font-weight: 700; margin-bottom: 16px; color: var(--gray-900); display: flex; align-items: center; gap: 8px; margin-top: 0;">
+          <span style="background: var(--primary-color); width: 8px; height: 8px; border-radius: 50%; display: inline-block;"></span>
+          Case Metadata & Information
+        </h3>
+        
+        <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label style="font-weight: 600; margin-bottom: 6px; display: block; font-size: 13px;">Complaint Type *</label>
+            <select id="m-blot-type" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; height: 38px; background: white;">
+              <option>Domestic Dispute</option>
+              <option>Physical Injury</option>
+              <option>Property Damage</option>
+              <option>Noise Complaint</option>
+              <option>Theft</option>
+              <option>Trespassing</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label style="font-weight: 600; margin-bottom: 6px; display: block; font-size: 13px;">Incident Date & Time *</label>
+            <input type="datetime-local" id="m-blot-datetime" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; height: 38px;" />
+          </div>
+        </div>
+
+        <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label style="font-weight: 600; margin-bottom: 6px; display: block; font-size: 13px;">Severity Level</label>
+            <select id="m-blot-severity" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; height: 38px; background: white;">
+              <option value="Low">Low</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="High">High</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label style="font-weight: 600; margin-bottom: 6px; display: block; font-size: 13px;">Assigned Officer</label>
+            <select id="m-blot-officer" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; height: 38px; background: white;">
+              <!-- Loaded dynamically -->
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 16px;">
+          <label style="font-weight: 600; margin-bottom: 6px; display: block; font-size: 13px;">Location of Incident *</label>
+          <input type="text" id="m-blot-location" placeholder="Exact location (e.g. Purok 3, Rizal St.)" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; height: 38px;" />
+        </div>
+
+        <div class="form-group" style="margin-bottom: 16px;">
+          <label style="font-weight: 600; margin-bottom: 6px; display: block; font-size: 13px;">Incident Narrative / Description *</label>
+          <textarea id="m-blot-narrative" rows="3" placeholder="Provide a detailed description of the incident..." style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: inherit; resize: vertical;"></textarea>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0;">
+          <label style="font-weight: 600; margin-bottom: 6px; display: block; font-size: 13px;">Case Status</label>
+          <select id="m-blot-status" style="width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; height: 38px; background: white;">
+            <option value="Pending">Pending</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Resolved">Resolved</option>
+            <option value="Closed">Closed</option>
           </select>
         </div>
-        <div class="form-group"><label>Date/Time *</label><input type="datetime-local" id="m-blot-datetime" /></div>
       </div>
-      <div class="form-row">
-        <div class="form-group"><label>Complainant *</label><input type="text" id="m-blot-complainant"
-            placeholder="Full name" /></div>
-        <div class="form-group"><label>Person Reported *</label><input type="text" id="m-blot-respondent"
-            placeholder="Full name of person reported" /></div>
+
+      <!-- Section 2: Complainants Section -->
+      <div class="blotter-section-card" style="border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-bottom: 24px; background: white; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid #f1f5f9; padding-bottom: 10px;">
+          <h3 style="font-size: 15px; font-weight: 700; color: var(--gray-900); display: flex; align-items: center; gap: 8px; margin: 0;">
+            <span style="background: #10b981; width: 8px; height: 8px; border-radius: 50%; display: inline-block;"></span>
+            Complainants Involved *
+          </h3>
+          <button type="button" class="btn-ghost" onclick="addComplainantRow()" style="padding: 6px 12px; font-size: 12px; display: flex; align-items: center; gap: 4px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; cursor: pointer; font-weight: 600;">
+            + Add Complainant
+          </button>
+        </div>
+        <div id="complainants-container" style="display: flex; flex-direction: column; gap: 16px;">
+          <!-- Dynamic complainants rows go here -->
+        </div>
       </div>
-      <div class="form-group"><label>Location</label><input type="text" id="m-blot-location"
-          placeholder="Exact location of incident" /></div>
-      <div class="form-group"><label>Incident Narrative</label><textarea id="m-blot-narrative" rows="3"
-          placeholder="Describe the incident…"></textarea></div>
-      <div class="form-group"><label>Status</label>
-        <select id="m-blot-status">
-          <option>Under Investigation</option>
-          <option>Settled</option>
-          <option>Dismissed</option>
-          <option>Escalated</option>
-        </select>
+
+      <!-- Section 3: Respondents Section -->
+      <div class="blotter-section-card" style="border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; background: white; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid #f1f5f9; padding-bottom: 10px;">
+          <h3 style="font-size: 15px; font-weight: 700; color: var(--gray-900); display: flex; align-items: center; gap: 8px; margin: 0;">
+            <span style="background: #ef4444; width: 8px; height: 8px; border-radius: 50%; display: inline-block;"></span>
+            Respondents / Accused *
+          </h3>
+          <button type="button" class="btn-ghost" onclick="addRespondentRow()" style="padding: 6px 12px; font-size: 12px; display: flex; align-items: center; gap: 4px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; cursor: pointer; font-weight: 600;">
+            + Add Respondent
+          </button>
+        </div>
+        <div id="respondents-container" style="display: flex; flex-direction: column; gap: 16px;">
+          <!-- Dynamic respondents rows go here -->
+        </div>
       </div>
     </div>
-    <div class="modal-footer">
+    
+    <div class="modal-footer" style="padding: 16px 24px; border-top: 1px solid var(--gray-100); display: flex; justify-content: flex-end; gap: 12px;">
       <button class="btn-ghost" onclick="closeAllModals()">Cancel</button>
-      <button class="btn-primary" onclick="saveBlotter()">File Blotter</button>
+      <button class="btn-primary" onclick="saveBlotter()">File Incident</button>
     </div>
   </div>
 
@@ -1318,42 +1786,282 @@
   </div>
 
   <!-- Add Curfew Modal -->
-  <div class="modal" id="modal-add-curfew">
+  <div class="modal" id="modal-add-curfew" style="max-width:720px; width:90%;">
     <div class="modal-header">
       <h2 id="modal-crf-title">Log Curfew Violation</h2>
       <button onclick="closeAllModals()" class="modal-close">×</button>
     </div>
     <div class="modal-body">
       <input type="hidden" id="m-crf-id" />
+      
       <div class="form-row">
-        <div class="form-group"><label>Name of Violator *</label><input type="text" id="m-crf-name"
-            placeholder="Full name" /></div>
-        <div class="form-group"><label>Age</label><input type="number" id="m-crf-age" placeholder="Age" /></div>
+        <div class="form-group">
+          <label>Date & Time *</label>
+          <input type="datetime-local" id="m-crf-datetime" required />
+        </div>
+        <div class="form-group">
+          <label>Location *</label>
+          <input type="text" id="m-crf-location" placeholder="Where apprehended" required />
+        </div>
       </div>
+
       <div class="form-row">
-        <div class="form-group"><label>Date/Time</label><input type="datetime-local" id="m-crf-datetime" /></div>
-        <div class="form-group"><label>Location</label><input type="text" id="m-crf-location"
-            placeholder="Where apprehended" /></div>
+        <div class="form-group">
+          <label>Violation Type *</label>
+          <select id="m-crf-type">
+            <option value="Curfew breach">Curfew breach</option>
+            <option value="Loitering">Loitering</option>
+            <option value="Unlawful Assembly">Unlawful Assembly</option>
+            <option value="Other curfew violation">Other curfew violation</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Status *</label>
+          <select id="m-crf-status">
+            <option value="Pending">Pending</option>
+            <option value="Warning Issued">Warning Issued</option>
+            <option value="Resolved">Resolved</option>
+            <option value="Escalated">Escalated</option>
+          </select>
+        </div>
       </div>
-      <div class="form-group"><label>Action Taken</label><input type="text" id="m-crf-action"
-          placeholder="e.g. Released to guardian, Warning issued" /></div>
-      <div class="form-group"><label>Guardian Notified</label>
-        <select id="m-crf-guardian">
-          <option>Yes</option>
-          <option>No</option>
-          <option>N/A</option>
-        </select>
+
+      <div class="form-group">
+        <label>Narrative / Case Description *</label>
+        <textarea id="m-crf-description" rows="3" placeholder="Provide a detailed description of the violation..." required style="width:100%; border:1px solid #e2e8f0; border-radius:8px; padding:10px; font-family:inherit; font-size:13px; outline:none; box-sizing:border-box; resize:vertical;"></textarea>
       </div>
+
+      <!-- Relational Violators Section -->
+      <div style="margin-top:20px; border-top:1px solid #e2e8f0; padding-top:16px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <h4 style="margin:0; font-size:14px; font-weight:700; color:var(--gray-800);">Violators Involved</h4>
+          <button type="button" class="btn-primary" onclick="addCurfewViolatorRow()" style="padding: 6px 12px; font-size: 12px; border-radius: 6px;">
+            + Add Violator
+          </button>
+        </div>
+        <div id="curfew-violators-container" style="display:flex; flex-direction:column; gap:12px;">
+          <!-- Violator rows are dynamically injected here -->
+        </div>
+      </div>
+
     </div>
     <div class="modal-footer">
       <button class="btn-ghost" onclick="closeAllModals()">Cancel</button>
       <button class="btn-primary" onclick="saveCurfew()">Save Record</button>
     </div>
   </div>
+  
+  <!-- Add/Edit Barangay Official Modal -->
+  <div class="modal" id="modal-add-official">
+    <div class="modal-header">
+      <h2 id="modal-official-title">Add Barangay Official</h2>
+      <button onclick="closeAllModals()" class="modal-close">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="m-off-id" />
+      <div class="form-row">
+        <div class="form-group" style="position:relative;">
+          <label>Select Resident *</label>
+          <input type="text" id="m-off-name" placeholder="Search resident name..." oninput="searchOfficialResident()" autocomplete="off" />
+          <input type="hidden" id="m-off-resident-id" />
+          <div id="off-resident-results"
+            style="display:none; position:absolute; top:100%; left:0; width:100%; z-index:10; background:#fff; border:1px solid var(--gray-200); border-radius:4px; max-height:150px; overflow-y:auto; box-shadow:0 4px 6px rgba(0,0,0,0.1);">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Position *</label>
+          <select id="m-off-position">
+            <option value="Barangay Captain">Barangay Captain</option>
+            <option value="Barangay Secretary">Barangay Secretary</option>
+            <option value="Barangay Treasurer">Barangay Treasurer</option>
+            <option value="Barangay Kagawad">Barangay Kagawad</option>
+            <option value="SK Chairman">SK Chairman</option>
+            <option value="SK Kagawad">SK Kagawad</option>
+            <option value="Chief Tanod">Chief Tanod</option>
+            <option value="Barangay Tanod">Barangay Tanod</option>
+            <option value="Barangay Clerk">Barangay Clerk</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Contact Number (Optional)</label>
+          <input type="text" id="m-off-contact" placeholder="Leave blank to use resident contact" />
+        </div>
+        <div class="form-group">
+          <label>Status *</label>
+          <select id="m-off-status">
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeAllModals()">Cancel</button>
+      <button class="btn-primary" id="btn-save-official" onclick="saveOfficial()">Save Official</button>
+    </div>
+  </div>
+
+  <!-- Edit User Modal -->
+  <div class="modal" id="modal-edit-user">
+    <div class="modal-header">
+      <h2>Edit User Account</h2>
+      <button onclick="closeAllModals()" class="modal-close">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="m-usr-id" />
+      <div class="form-row">
+        <div class="form-group">
+          <label>First Name *</label>
+          <input type="text" id="m-usr-fname" required />
+        </div>
+        <div class="form-group">
+          <label>Last Name *</label>
+          <input type="text" id="m-usr-lname" required />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Email / Username *</label>
+          <input type="email" id="m-usr-email" required />
+        </div>
+        <div class="form-group">
+          <label>Reset Password (Optional)</label>
+          <input type="password" id="m-usr-pw" placeholder="Enter new password to reset" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Role *</label>
+          <select id="m-usr-role">
+            <option value="1">Barangay Admin</option>
+            <option value="2">Barangay Secretary</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Account Status *</label>
+          <select id="m-usr-status">
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+            <option value="Suspended">Suspended</option>
+            <option value="Pending Verification">Pending Verification</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeAllModals()">Cancel</button>
+      <button class="btn-primary" onclick="saveUser()">Save Account</button>
+    </div>
+  </div>
+
+  <!-- Add User Modal -->
+  <div class="modal" id="modal-add-user">
+    <div class="modal-header">
+      <h2>Add New System User</h2>
+      <button onclick="closeAllModals()" class="modal-close">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label>First Name *</label>
+          <input type="text" id="m-add-usr-fname" placeholder="First Name" required />
+        </div>
+        <div class="form-group">
+          <label>Last Name *</label>
+          <input type="text" id="m-add-usr-lname" placeholder="Last Name" required />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Email Address *</label>
+          <input type="email" id="m-add-usr-email" placeholder="email@barangay.gov.ph" required />
+        </div>
+        <div class="form-group">
+          <label>Initial Password *</label>
+          <input type="password" id="m-add-usr-pw" placeholder="••••••••" required />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>System Role *</label>
+          <select id="m-add-usr-role">
+            <option value="1">Barangay Admin</option>
+            <option value="2" selected>Barangay Secretary</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Account Status *</label>
+          <select id="m-add-usr-status">
+            <option value="Active" selected>Active</option>
+            <option value="Inactive">Inactive</option>
+            <option value="Suspended">Suspended</option>
+            <option value="Pending Verification">Pending Verification</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeAllModals()">Cancel</button>
+      <button class="btn-primary" onclick="submitNewUser()">Create Account</button>
+    </div>
+  </div>
+
+  <!-- User Audit Logs Modal -->
+  <div class="modal" id="modal-user-logs" style="max-width: 800px;">
+    <div class="modal-header">
+      <h2>User Activity Logs</h2>
+      <button onclick="closeAllModals()" class="modal-close">×</button>
+    </div>
+    <div class="modal-body" style="max-height: 450px; overflow-y: auto;">
+      <p style="margin-bottom:12px; font-size:13px; color:var(--gray-600);">Showing audit history and actions performed under this user account.</p>
+      <div class="table-container">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width: 80px;">Log ID</th>
+              <th>Action</th>
+              <th style="width: 130px;">IP Address</th>
+              <th style="width: 180px;">Timestamp</th>
+            </tr>
+          </thead>
+          <tbody id="user-logs-tbody">
+            <!-- Dynamically populated -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeAllModals()">Close</button>
+  </div>
+
+  <!-- Household Members Modal -->
+  <div class="modal" id="modal-household-members" style="max-width: 500px;">
+    <div class="modal-header">
+      <h2>Household Members</h2>
+      <button onclick="closeAllModals()" class="modal-close">×</button>
+    </div>
+    <div class="modal-body" style="padding-top: 10px;">
+      <div style="margin-bottom: 16px; font-size: 14px; color: #64748b;">
+        Household Code: <strong id="modal-hh-code" style="color: #0f172a; font-size: 16px;"></strong>
+      </div>
+      <div id="modal-hh-members-list" style="display:flex; flex-direction:column; gap:8px;">
+        <!-- Dynamically populated -->
+      </div>
+    </div>
+    <div class="modal-footer" style="padding-top: 12px; border-top: 1px solid #f1f5f9; display: flex; justify-content: flex-end;">
+      <button class="btn-ghost" onclick="closeAllModals()">Close</button>
+    </div>
+  </div>
 
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden"></div>
 
+  <!-- Chart.js UMD Library -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+  <!-- Unified Toolbar state controller -->
+  <script src="assets/js/toolbar.js"></script>
   <script src="assets/js/script.js"></script>
 </body>
 

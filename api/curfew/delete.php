@@ -20,7 +20,7 @@ if (empty($input['curfew_id'])) {
 
 try {
     $db = DatabaseConnection::getInstance();
-    $stmt = $db->conn->prepare("DELETE FROM curfew_records WHERE record_code = ? OR curfew_id = ?");
+    $stmt = $db->conn->prepare("DELETE FROM curfew_violations WHERE violation_code = ? OR id = ?");
     $stmt->execute([$input['curfew_id'], $input['curfew_id']]);
     
     if ($stmt->rowCount() > 0) {
